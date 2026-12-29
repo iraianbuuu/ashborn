@@ -10,15 +10,7 @@ The agent follows the steps below. You can also run them yourself.
 
 ## Steps
 
-```mermaid
-flowchart LR
-    A[Check requirements] --> B[Clone to ~/.ashborn]
-    B --> C[Run the installer]
-    C --> D{You choose the hooks}
-    D --> E[Agent adds only those]
-    E --> F[Run the installer again]
-    F --> G[New session]
-```
+![Install steps. Check the requirements, clone to ~/.ashborn, run the installer, you choose the hooks, the agent adds only those, run the installer again, start a new session.](images/install.png)
 
 1. Check the requirements: `git`, Python 3.11 or later, and [ripgrep](https://github.com/BurntSushi/ripgrep).
 

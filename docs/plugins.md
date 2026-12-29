@@ -30,7 +30,7 @@ Linked, not copied. Each has its own licence.
 - Playwright MCP: https://github.com/microsoft/playwright-mcp
 - Figma MCP: https://developers.figma.com/docs/figma-mcp-server/
 - agent-browser: https://github.com/vercel-labs/agent-browser
-- Excalidraw: https://github.com/excalidraw/excalidraw (open `docs/images/workflow.excalidraw` in it to edit the workflow diagram)
+- Excalidraw: https://github.com/excalidraw/excalidraw (open a `.excalidraw` file from `docs/images/` in it to edit that diagram, then export the PNG again)
 
 ## Skills
 

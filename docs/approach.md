@@ -6,21 +6,7 @@ The project changes; the approach stays the same. Rules say what good work is, h
 
 An instruction can be forgotten in a long session. A hook runs every time. I use one where a missed rule has cost time before.
 
-```mermaid
-flowchart LR
-    A[You send a prompt] --> B[Session check]
-    B --> C[Agent picks a tool]
-    C --> D{Hook before the tool}
-    D -->|Refused, with the reason| C
-    D -->|Allowed| E[Tool runs]
-    E -->|Edit| F[Check the added lines]
-    F -->|Findings| C
-    E --> G[Reply]
-    F -->|Clean| G
-    G --> H{Needless question?}
-    H -->|Yes| C
-    H -->|No| A
-```
+![Hooks in a session. You send a prompt: an old session gets a warning. The agent picks a tool: one that is not allowed is refused. The tool runs: a bad edit is reported. The agent replies: a needless question is stopped. A refusal or a finding goes back to the agent.](images/hooks.png)
 
 | Moment | What the hooks do |
 |---|---|
@@ -47,16 +33,7 @@ Memory files hold rules and decisions. A searchable history, such as `claude-mem
 
 Every turn reads the whole conversation again, so long sessions cost more. I use one session per piece of work and write a handoff before a long break or when the context fills up.
 
-```mermaid
-flowchart LR
-    A[Work] --> B{Context full or long break?}
-    B -->|No| A
-    B -->|Yes| C[Finish the step in flight]
-    C --> D[Write the handoff]
-    D --> E[Fresh session]
-    E --> F[Load and check the handoff]
-    F --> A
-```
+![Handoff loop. When the context is full or a long break is ahead: finish the step in flight, write the handoff, start a fresh session, load and check the handoff, then carry on with the work.](images/handoff.png)
 
 A handoff holds:
 
@@ -72,15 +49,7 @@ Handoffs live in `~/.ashborn/state/handoffs/<project>/`, outside the repo. After
 
 Two sessions in the same checkout can switch branches under each other. A git worktree gives each task its own folder and branch from the same repo.
 
-```mermaid
-flowchart LR
-    R[(One repo)] --> A[Folder A: feature branch]
-    R --> B[Folder B: fix branch]
-    R --> C[Folder C: review branch]
-    A --> PA[Its own pull request]
-    B --> PB[Its own pull request]
-    C --> PC[Review comments]
-```
+![One repo with three folders. Folder A has a feature branch and folder B a fix branch, each with its own pull request. Folder C has a review branch for review comments.](images/worktrees.png)
 
 1. Create one for each feature, fix or review that runs beside other work:
 
@@ -105,19 +74,7 @@ A small fix with nothing else running does not need one.
 
 Opening a pull request starts a loop that runs until it is merged or closed.
 
-```mermaid
-flowchart TD
-    A[Open pull request] --> B[Watch]
-    B -->|Comment or failed check| C{Is the point right?}
-    C -->|Yes| D[Fix, test, fresh review, push]
-    C -->|No| E[Explain why the code is right]
-    D --> F[Reply and resolve]
-    E --> F
-    F --> G[Log why we missed it]
-    G --> B
-    G -.-> R[Retro: a repeat becomes a check]
-    B -->|Approved| H[You decide when to merge]
-```
+![Pull request loop. Open it and watch it. For each comment: check it against the code, fix it or explain why not, reply and resolve, log why we missed it, then watch again. The log feeds the retro, where a repeat becomes a check. Once it is approved, you decide when to merge.](images/pr-loop.png)
 
 1. Watch the pull request for new comments, reviews and failed checks.
 2. Read each comment against the code. Fix it, or explain why the code is right.

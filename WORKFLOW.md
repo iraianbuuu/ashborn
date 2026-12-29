@@ -2,28 +2,13 @@
 
 How a change goes from request to merge. You own the rules and the merge; agents do the work between, and each step ends on a check.
 
-```mermaid
-flowchart TD
-    A[Request] --> B{How big?}
-    B -->|Question| C[Answer it]
-    B -->|Small fix| D[Failing test and fix]
-    B -->|Feature| E[1. Trace]
-    E --> F[2. You sign off the rules]
-    F --> G[3. Tickets]
-    G --> H[4. Failing tests]
-    H --> I[5. Build]
-    I --> J[6. Prove]
-    D --> K[7. Review in a fresh context]
-    J --> K
-    K -->|Findings| I
-    K -->|Pass| L[8. Pull request loop]
-    L --> M[You approve the merge]
-    M --> N[9. Learn: a miss becomes a check]
-```
+![Workflow diagram. You make a request, sign off the rules and approve the merge. In between, agents trace what the change touches, write failing tests, build, prove it works and review it; findings go back to build. After the merge, a miss becomes a check.](docs/images/workflow.png)
 
 You or your agent start each step. Hooks check commits and edits along the way, but nothing runs the whole flow by itself.
 
 ## Route by size first
+
+![Three routes. A question is answered. A small fix gets a failing test, the fix and a review in a fresh context. A feature is traced, signed off, built and proven, then reviewed in a fresh context.](docs/images/route-by-size.png)
 
 | Size | Route |
 |---|---|
