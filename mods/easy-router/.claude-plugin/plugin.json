@@ -1,0 +1,5 @@
+{
+  "name": "easy-router",
+  "version": "0.1.0",
+  "description": "Answers short, easy questions with Haiku while the session's context is still small; everything else stays on the session's model."
+}
