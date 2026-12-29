@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# The mods under mods/ have tests that need Claude Code itself, so CI does not run them.
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Node tools for the TypeScript tests, outside the checkout
+        run: >- # zizmor: ignore[adhoc-packages] exact versions, install scripts off
+          npm install --prefix "$RUNNER_TEMP/node" --no-fund --no-audit --ignore-scripts
+          typescript@5.9.3 vitest@3.2.4
+      - name: Python for the mutation tests, outside the checkout
+        run: |
+          uv venv --seed --python 3.13 "$RUNNER_TEMP/mutation"
+          uv pip install --python "$RUNNER_TEMP/mutation/bin/python" pytest==9.2.0 mutmut==3.10.0 coverage==7.18.1
+      - name: Tests
+        env:
+          TEST_NODE_MODULES: ${{ runner.temp }}/node/node_modules
+          MUTATION_PYTHON: ${{ runner.temp }}/mutation/bin/python
+        run: >-
+          uv run --no-project --python 3.13 --with pytest==9.2.0
+          python -m pytest tests skills/daily-retro/test_session_stats.py -q -rs
+      - name: Lint
+        run: uvx ruff@0.15.0 check --select E9,F --exclude tests .
+
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Secrets, home paths and internal addresses
+        run: python3 check_private.py --generic
+      - name: Skill security scan
+        run: >-
+          uvx --python 3.13 --from cisco-ai-skill-scanner==2.3.4
+          skill-scanner scan-all skills --recursive --fail-on-severity high

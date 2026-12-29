@@ -1,0 +1,10 @@
+.private-terms
+.DS_Store
+__pycache__/
+.pytest_cache/
+.venv/
+.env*
+settings.local.json
+state/
+skills/verify-backend/apps/*
+!skills/verify-backend/apps/README.md
