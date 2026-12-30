@@ -17,6 +17,8 @@ import json
 import os
 import signal
 import statistics
+from collections.abc import Iterator
+from typing import TypedDict
 
 PRICE = {
     'opus': (4.0, 20.0, 0.20),
@@ -33,16 +35,32 @@ BIG_OUTPUT_CHARS = 10000
 LONG_REPORT_CHARS = 3000
 
 
-def family(model):
+class Usage(TypedDict):
+    cost: collections.defaultdict[str, float]
+    tokens: collections.Counter[str]
+    ctx: list[int]
+    times: list[dt.datetime]
+    agents: list[tuple[str, str, int]]
+    reports: list[int]
+    calls: int
+    last_text: int
+    agent_name: str | None
+    named: dict[str, str | None]
+    big_outputs: int
+
+
+def family(model: str | None) -> str | None:
     name = (model or '').lower()
     return next((k for k in PRICE if k in name), None)
 
 
-def when(ts):
+def when(ts: str) -> dt.datetime:
     return dt.datetime.fromisoformat(ts.replace('Z', '+00:00'))
 
 
-def window_entries(path, since, until, seen_entries):
+def window_entries(
+    path: str, since: dt.datetime, until: dt.datetime, seen_entries: set[str]
+) -> Iterator[tuple[dt.datetime, dict]]:
     """(time, entry) of each transcript entry inside the window whose uuid is not in seen_entries yet."""
     with open(path, errors='ignore') as lines:
         for line in lines:
@@ -61,7 +79,7 @@ def window_entries(path, since, until, seen_entries):
             yield when(ts), entry
 
 
-def count_agent_call(out, inputs):
+def count_agent_call(out: Usage, inputs: dict) -> None:
     if inputs.get('name'):
         out['named'][inputs['name']] = inputs.get('subagent_type')
     out['agents'].append(
@@ -73,14 +91,14 @@ def count_agent_call(out, inputs):
     )
 
 
-def result_chars(block):
+def result_chars(block: dict) -> int:
     content = block.get('content') or ''
     if isinstance(content, str):
         return len(content)
     return sum(len(part.get('text', '')) for part in content if isinstance(part, dict))
 
 
-def count_block(out, role, block, polls):
+def count_block(out: Usage, role: str | None, block: dict, polls: set[str | None]) -> None:
     kind, tool = block.get('type'), block.get('name')
     if kind == 'tool_use' and tool == 'Poll':
         polls.add(block.get('id'))
@@ -94,7 +112,7 @@ def count_block(out, role, block, polls):
         out['last_text'] = len(block['text'])
 
 
-def count_usage(out, fam, usage):
+def count_usage(out: Usage, fam: str, usage: dict) -> None:
     """Add one reply's tokens and their price to out."""
     created = usage.get('cache_creation') or {}
     w1h, w5m = created.get('ephemeral_1h_input_tokens'), created.get('ephemeral_5m_input_tokens')
@@ -112,13 +130,14 @@ def count_usage(out, fam, usage):
     out['calls'] += 1
 
 
-def scan(path, since, until, seen_entries):
+def scan(path: str, since: dt.datetime, until: dt.datetime, seen_entries: set[str]) -> Usage:
     """Usage, timestamps and agent calls of one transcript, limited to the window.
 
     seen_entries is shared across transcripts: a fork or resume copies its parent's entries, uuids included."""
-    seen, polls = set(), set()
-    out = {
-        'cost': collections.Counter(),
+    seen: set[str | None] = set()
+    polls: set[str | None] = set()
+    out: Usage = {
+        'cost': collections.defaultdict(float),
         'tokens': collections.Counter(),
         'ctx': [],
         'times': [],
@@ -152,7 +171,7 @@ def scan(path, since, until, seen_entries):
     return out
 
 
-def codex_usage(paths, since, until):
+def codex_usage(paths: list[str], since: dt.datetime, until: dt.datetime) -> dict[str, int]:
     """Token totals of Codex sessions in the window; a repeated token_count event has an unchanged running total."""
     out = {'sessions': 0, 'calls': 0, 'input': 0, 'cached': 0, 'output': 0}
     for path in paths:
@@ -167,7 +186,7 @@ def codex_usage(paths, since, until):
     return out
 
 
-def codex_calls(path, since, until):
+def codex_calls(path: str, since: dt.datetime, until: dt.datetime) -> Iterator[dict]:
     """Each call's token usage in the window, none for a session from an excluded folder."""
     previous = None
     with open(path, errors='ignore') as lines:
@@ -190,7 +209,7 @@ def codex_calls(path, since, until):
                 yield info['last_token_usage']
 
 
-def is_review(path):
+def is_review(path: str) -> bool:
     """A diff-reviewer, or an agent started by another agent (review helpers)."""
     try:
         with open(path[: -len('.jsonl')] + '.meta.json') as source:
@@ -200,15 +219,17 @@ def is_review(path):
     return meta.get('agentType') == 'diff-reviewer' or (meta.get('spawnDepth') or 0) > 1
 
 
-def active_hours(times):
+def active_hours(times: list[dt.datetime]) -> float:
     return sum(min((b - a).total_seconds(), 300) for a, b in itertools.pairwise(sorted(times))) / 3600
 
 
-def total_cost(usage):
+def total_cost(usage: Usage) -> float:
     return sum(usage['cost'].values())
 
 
-def scan_subagents(main_path, since, until, seen_entries):
+def scan_subagents(
+    main_path: str, since: dt.datetime, until: dt.datetime, seen_entries: set[str]
+) -> tuple[list[Usage], float]:
     """The subagents that made a call, and what the reviewing ones cost."""
     files = glob.glob(os.path.join(main_path[: -len('.jsonl')] + '/subagents', '*.jsonl'))
     subs = [scan(f, since, until, seen_entries) for f in files]
@@ -219,14 +240,14 @@ def scan_subagents(main_path, since, until, seen_entries):
     return subs, review_cost
 
 
-def cost_by_model(main, subs):
+def cost_by_model(main: Usage, subs: list[Usage]) -> dict[str, float]:
     return {
         k: round(main['cost'][k] + sum(sub['cost'][k] for sub in subs), 2)
         for k in set(main['cost']) | {k for sub in subs for k in sub['cost']}
     }
 
 
-def agent_figures(main, subs):
+def agent_figures(main: Usage, subs: list[Usage]) -> dict:
     agents, reports = main['agents'], [r for sub in subs for r in sub['reports']]
     return {
         'subagents': len(subs),
@@ -239,7 +260,7 @@ def agent_figures(main, subs):
     }
 
 
-def session_record(main_path, main, subs, review_cost):
+def session_record(main_path: str, main: Usage, subs: list[Usage], review_cost: float) -> dict:
     return {
         'project': os.path.basename(os.path.dirname(main_path)),
         'session': os.path.basename(main_path)[:8],
@@ -259,14 +280,16 @@ def session_record(main_path, main, subs, review_cost):
     }
 
 
-def created(path):
+def created(path: str) -> float:
     stat = os.stat(path)
     return getattr(stat, "st_birthtime", stat.st_mtime)
 
 
-def collect_sessions(since, until):
+def collect_sessions(since: dt.datetime, until: dt.datetime) -> list[dict]:
     """One record per session with a call in the window, costliest first."""
-    sessions, seen_entries, named = [], set(), {}
+    sessions: list[dict] = []
+    seen_entries: set[str] = set()
+    named: dict[str, str | None] = {}
     for main_path in sorted(glob.glob(os.path.join(ROOT, '*', '*.jsonl')), key=created):
         if os.path.basename(os.path.dirname(main_path)).startswith(EXCLUDE):
             continue
@@ -285,7 +308,7 @@ def collect_sessions(since, until):
     return sessions
 
 
-def parse_args():
+def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     today = dt.date.today()
     ap.add_argument('--since', default=str(today))
@@ -295,7 +318,7 @@ def parse_args():
     return ap.parse_args()
 
 
-def write_json(report, path):
+def write_json(report: dict, path: str | None) -> None:
     text = json.dumps(report, indent=1)
     if not path:
         print(text)
@@ -306,7 +329,7 @@ def write_json(report, path):
         out.write(text + '\n')
 
 
-def print_report(report):
+def print_report(report: dict) -> None:
     sessions, codex = report['sessions'], report['codex']
     print(
         f"Window {report['since']} to {report['until']}: {len(sessions)} sessions, "
@@ -328,7 +351,7 @@ def print_report(report):
         )
 
 
-def main():
+def main() -> None:
     args = parse_args()
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     since = dt.datetime.fromisoformat(args.since).astimezone()

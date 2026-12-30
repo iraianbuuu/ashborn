@@ -35,7 +35,7 @@ REFUSAL = (
 )
 
 
-def option(args: list[str], index: int, *names: str):
+def option(args: list[str], index: int, *names: str) -> str | None:
     """The value of the option at index when it is one of names: --name=value, -Xvalue or the next word."""
     word = args[index]
     for name in names:
@@ -46,7 +46,7 @@ def option(args: list[str], index: int, *names: str):
     return None
 
 
-def is_write_method(value) -> bool:
+def is_write_method(value: str | None) -> bool:
     return (value or "").upper() in WRITE_METHODS
 
 

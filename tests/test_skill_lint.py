@@ -92,6 +92,22 @@ class SkillLintTest(unittest.TestCase):
         put(self.root, "AGENTS.md", "| Situation | Use |\n|---|---|\n| x | `retired-skill` |\n")
         self.assertEqual(main(["--project", str(self.root)]), 1)
 
+    def test_single_quoted_values_are_read(self):
+        put(self.root, "skills/foo-bar/SKILL.md", "---\nname: 'foo-bar'\ndescription: 'It''s here.'\n---\n")
+        self.assertEqual(self.run_lint(), [])
+
+    def test_block_description_is_measured_whole(self):
+        for mark in (">", "|", ">-"):
+            body = f"---\nname: long\ndescription: {mark}\n" + ("  " + "word " * 40 + "\n\n") * 6 + "---\n"
+            put(self.root, "skills/long/SKILL.md", body)
+            self.assertTrue(any("over 1024" in e for e in self.run_lint()), mark)
+
+    def test_short_block_description_passes_and_an_empty_one_does_not(self):
+        put(self.root, "skills/long/SKILL.md", "---\nname: long\ndescription: >\n  Short.\nmodel: x\n---\n")
+        self.assertEqual(self.run_lint(), [])
+        put(self.root, "skills/long/SKILL.md", "---\nname: long\ndescription: |\n---\n")
+        self.assertTrue(any("no description" in e for e in self.run_lint()))
+
     def test_skills_and_agents_of_this_repo_are_clean(self):
         self.assertEqual(lint([ROOT / "skills"], [ROOT / "agents"], [], [], set()), [])
 

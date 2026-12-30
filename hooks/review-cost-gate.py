@@ -13,7 +13,7 @@ FINISH = re.compile(r"\bmerge|\bvalidat|\breport leaf", re.I)
 CLEAN_UP = re.compile(r"behaviou?r[- ]preserving|clean-?up slice", re.I)
 
 
-def decide(tool_input):
+def decide(tool_input: dict) -> str | None:
     kind = tool_input.get("subagent_type")
     if kind in ONE_SHOT and tool_input.get("name"):
         return f"Start {kind} without a name: a named agent runs as a full session and stays open after its report. Remove name and call again."
@@ -31,7 +31,7 @@ def decide(tool_input):
     return "Opus diff-reviewer brief needs 'Changed lines: N' (git diff --numstat, minus lockfiles, generated files and fixtures) or 'Wide impact: <reason>'. Under 150 lines with narrow impact, use model sonnet."
 
 
-def runs_on_opus(event):
+def runs_on_opus(event: dict) -> bool:
     path = os.path.join(
         (event.get("transcript_path") or "").removesuffix(".jsonl"), "subagents", f"agent-{event['agent_id']}.jsonl"
     )
@@ -47,7 +47,7 @@ def runs_on_opus(event):
 MARKERS = os.path.expanduser("~/.ashborn/state/markers")
 
 
-def helper_cap(event):
+def helper_cap(event: dict) -> str | None:
     tool_input = event.get("tool_input") or {}
     if (
         event.get("agent_type") != "diff-reviewer"
@@ -68,7 +68,7 @@ def helper_cap(event):
     return f"This review already started {HELPER_MAX} helpers, the limit. Cover the remaining lenses yourself and name them in the report."
 
 
-def main():
+def main() -> None:
     event = json.load(sys.stdin)
     reason = decide(event.get("tool_input") or {}) or helper_cap(event)
     if reason:

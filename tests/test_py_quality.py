@@ -229,3 +229,43 @@ def test_every_subprocess_has_a_timeout(tmp_path, monkeypatch):
     pq.type_findings(tmp_path, ["a.py"])
     pq.format_ranges(tmp_path, "a.py", {1})
     assert len(seen) >= 4 and all(seen)
+
+
+SCRIPT_END = 'if __name__ == "__main__":\n    main()\n'
+FLAGS = "UTC_OFFSET = 1\nif mode == 'fast':\n    pass\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "is_script"),
+    [
+        (SCRIPT_END, True),
+        ("if '__main__' == __name__:\n    main()\n", True),
+        ('"""Usage:\nif __name__ == "__main__":\n    main()\n"""\n', False),
+        ('HELP = """\nif __name__ == "__main__":\n"""\n', False),
+        ("def f(:\n" + SCRIPT_END, False),
+    ],
+)
+def test_main_block_is_read_from_the_syntax_tree(text, is_script):
+    assert pq.has_main_block(text) is is_script
+
+
+@pytest.mark.parametrize("script", [True, False])
+def test_magic_string_and_repeated_constant_are_allowed_only_in_a_script(tmp_path, script):
+    (tmp_path / "tool.py").write_text(FLAGS + (SCRIPT_END if script else ""))
+    (tmp_path / "other.py").write_text("UTC_OFFSET = 1\n")
+    lines = {1, 2}
+    found = pq.pattern_findings(tmp_path, "tool.py", lines) + pq.duplicate_constant_findings(tmp_path, "tool.py", lines)
+    assert len(found) == (0 if script else 2)
+
+
+def test_a_constant_is_not_reported_against_a_script(tmp_path):
+    (tmp_path / "a_tool.py").write_text("UTC_OFFSET = 1\n" + SCRIPT_END)
+    (tmp_path / "lib.py").write_text("UTC_OFFSET = 1\n")
+    assert pq.duplicate_constant_findings(tmp_path, "lib.py", {1}) == []
+
+
+@pytest.mark.parametrize("name", ['a"b.py', 'é "x".py', "back\\slash.py"])
+def test_a_name_git_quotes_is_still_read(tmp_path, name):
+    _based(tmp_path, {name: "a = 1\n"})
+    (tmp_path / name).write_text("a = 2\n")
+    assert pq.added_lines(tmp_path, "HEAD") == {name: {1}}

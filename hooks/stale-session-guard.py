@@ -13,13 +13,13 @@ from datetime import datetime, timezone
 GAP_S, CTX_MIN, CTX_MAX, CTX_HARD = 3600, 150_000, 350_000, 400_000
 
 
-def read_tail(path):
+def read_tail(path: str) -> list[str]:
     with open(path, "rb") as transcript:
         transcript.seek(max(0, os.path.getsize(path) - 2_000_000))
         return transcript.read().decode("utf-8", "ignore").splitlines()
 
 
-def last_reply(lines):
+def last_reply(lines: list[str]) -> tuple[str | None, int]:
     """Time of the newest entry and context size of the newest reply since the last compaction."""
     last_ts, ctx = None, 0
     for line in reversed(lines):
@@ -44,7 +44,7 @@ def last_reply(lines):
     return last_ts, ctx
 
 
-def handoff_first(ctx):
+def handoff_first(ctx: int) -> None:
     print(
         json.dumps(
             {
@@ -60,7 +60,7 @@ def handoff_first(ctx):
     )
 
 
-def refuse_once(session_id, ctx, last_ts):
+def refuse_once(session_id: str | None, ctx: int, last_ts: str) -> None:
     """Block the prompt after an idle gap or over the limit, unless this one was already blocked."""
     gap = (datetime.now(timezone.utc) - datetime.fromisoformat(last_ts.replace("Z", "+00:00"))).total_seconds()
     stale = gap >= GAP_S
@@ -96,7 +96,7 @@ def refuse_once(session_id, ctx, last_ts):
     )
 
 
-def main():
+def main() -> None:
     data = json.load(sys.stdin)
     prompt = data.get("prompt") or ""
     if prompt.startswith("<task-notification>") or "handoff" in prompt.lower():

@@ -10,6 +10,7 @@ A line is waived with "ui-lint-ignore: <reason>" on it. Exit 1 when anything is 
 import re
 import subprocess
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -59,7 +60,7 @@ def git(repo: Path, *args: str) -> str:
     return subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=GIT_TIMEOUT).stdout
 
 
-def added_lines(repo: Path, base: str):
+def added_lines(repo: Path, base: str) -> Iterator[tuple[str, int, str]]:
     path, number = None, 0
     for line in git(repo, *DIFF_ARGS, base, "--", *[f"*{e}" for e in EXTENSIONS]).splitlines():
         if line.startswith("+++ "):

@@ -20,6 +20,7 @@ import re
 import shlex
 import subprocess
 import sys
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 LEDGER = Path.home() / ".ashborn/state/retros/ledger.json"
@@ -78,7 +79,7 @@ def run_metric(cmd: str) -> str:
 
 
 class Ledger:
-    def __init__(self, path: Path = LEDGER):
+    def __init__(self, path: Path = LEDGER) -> None:
         self.path = Path(path)
         self.entries = json.loads(self.path.read_text()) if self.path.exists() else {}
 
@@ -149,7 +150,7 @@ class Ledger:
         return lines
 
 
-def miss_rows(text: str):
+def miss_rows(text: str) -> Iterator[list[str]]:
     for line in text.splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) == MISS_COLUMNS and re.fullmatch(r"\d{4}-\d{2}-\d{2}", cells[0]):
@@ -214,7 +215,9 @@ def day_stats(day: dt.date) -> dict:
     return json.loads(out)
 
 
-def last_working_day(today: dt.date, cost=lambda day: day_stats(day)["total_usd"]) -> dt.date:
+def last_working_day(
+    today: dt.date, cost: Callable[[dt.date], float] = lambda day: day_stats(day)["total_usd"]
+) -> dt.date:
     for back in range(1, LOOKBACK_DAYS + 1):
         day = today - dt.timedelta(days=back)
         if cost(day) >= WORKING_DAY_USD:

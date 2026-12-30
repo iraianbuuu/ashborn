@@ -75,6 +75,10 @@ COMMIT_VALUE_OPTIONS = {
     "--pathspec-from-file",
 }
 SHELLS = {"bash", "sh", "zsh"}
+CHANGE_FOLDER = ("cd", "pushd")
+GIT = "git"
+STAGE = "add"
+TIMEOUT_WRAPPER = "timeout"
 GIT_OPTIONS_WITH_VALUE = {"-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 TEST = re.compile(
     r"(pytest|unittest|tox|nox|node --test|npm t|(npm|pnpm|yarn|bun)( run)? (test|lint|build)|"
@@ -135,7 +139,8 @@ def segments(command: str, substitutions: bool = True) -> list[tuple[list[str], 
         tokens = list(lex)
     except ValueError:
         tokens = re.findall(r"[();<>|&\n]+|[^\s();<>|&]+", text)
-    found, words = [], []
+    found: list[tuple[list[str], str]] = []
+    words: list[str] = []
     for token in tokens:
         if OPERATOR.fullmatch(token):
             if words:
@@ -158,7 +163,7 @@ def program(words: list[str]) -> list[str]:
             wrapper = name
         elif index and word.startswith("-"):
             index += word in WRAPPER_VALUE_OPTIONS.get(wrapper, ())
-        elif not (re.match(r"\w+=", word) or wrapper == "timeout" and re.fullmatch(r"[\d.]+[smhd]?", word)):
+        elif not (re.match(r"\w+=", word) or wrapper == TIMEOUT_WRAPPER and re.fullmatch(r"[\d.]+[smhd]?", word)):
             return [name, *words[index + 1 :]]
         index += 1
     return []
@@ -215,11 +220,11 @@ def git_calls(command: str, cwd: str) -> list[tuple[str, list[str], str, int]]:
         words = program(words)
         if not words:
             continue
-        if words[0] in ("cd", "pushd") and len(words) > 1:
+        if words[0] in CHANGE_FOLDER and len(words) > 1:
             cwd = os.path.join(cwd, os.path.expanduser(words[1]))
         elif (inner := shell_script(words)) is not None:
             calls += [(*call[:3], number) for call in git_calls(inner, cwd)]
-        elif words[0] == "git":
+        elif words[0] == GIT:
             folder, rest = cwd, words[1:]
             while rest and rest[0].startswith("-"):
                 if rest[0] == "-C" and len(rest) > 1:
@@ -240,7 +245,8 @@ def names(repo: str, *args: str) -> list[str]:
 
 def commit_paths(args: list[str]) -> list[str]:
     """The file arguments of git commit, without options, their values and redirects."""
-    paths, rest = [], iter(args)
+    paths: list[str] = []
+    rest = iter(args)
     for arg in rest:
         if arg == "--":
             paths += rest
@@ -258,7 +264,7 @@ def commit_paths(args: list[str]) -> list[str]:
 def commit_files(repo: str, command_calls: list, args: list[str], folder: str | None = None) -> list[str]:
     """Staged files, plus what `commit -a`, named files (relative to folder) or an earlier `git add` will add."""
     files = names(repo, "diff", "--cached", "--name-only")
-    added = any(call[0] == "add" for call in command_calls)
+    added = any(call[0] == STAGE for call in command_calls)
     if added or any(arg == "--all" or re.match(r"-[a-zA-Z]*a", arg) for arg in args):
         files += names(repo, "diff", "--name-only")
     if added:

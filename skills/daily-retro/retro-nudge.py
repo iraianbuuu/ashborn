@@ -11,7 +11,7 @@ import os
 SATURDAY = 5
 
 
-def main():
+def main() -> None:
     files = glob.glob(os.path.expanduser('~/.ashborn/state/retros/*.md'))
     dates = []
     for path in files:
