@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/iraianbuuu/ashborn/actions/workflows/ci.yml/badge.svg)](https://github.com/iraianbuuu/ashborn/actions/workflows/ci.yml)
 
-A reusable workflow for AI coding agents: shared instructions, skills, review gates and hooks. Built on Claude Code; works with Codex and other tools that read `AGENTS.md`.
+A reusable workflow for AI coding agents: shared instructions, skills, review gates and hooks.
+
+Built for Claude Code. The rules, skills and scripts also work with other agents; hook support there is limited. See [what works where](docs/agents.md).
 
 You agree the rules and approve the merge. Agents build, test and review in between, and each miss becomes a check. See [the workflow](WORKFLOW.md).
 

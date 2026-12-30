@@ -242,10 +242,10 @@ def tsc_findings(repo: Path, paths: set[str]) -> list[tuple[str, int, str, str]]
     for path in paths:
         package = package_of(repo, path) or repo
         packages.setdefault(package, set()).add((repo / path).relative_to(package).as_posix())
-    found = set()
+    found: set[tuple[str, int, str, str]] = set()
     for package, files in packages.items():
-        for path, *rest in package_type_errors(repo, package, files):
-            found.add(((package / path).relative_to(repo).as_posix(), *rest))
+        for path, number, rule, message in package_type_errors(repo, package, files):
+            found.add(((package / path).relative_to(repo).as_posix(), number, rule, message))
     return sorted(found)
 
 

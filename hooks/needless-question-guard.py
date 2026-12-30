@@ -48,7 +48,7 @@ REASON = (
 )
 
 
-def last_paragraph(transcript_path):
+def last_paragraph(transcript_path: str) -> str:
     text = ''
     with open(transcript_path, errors='ignore') as transcript:
         lines = transcript.readlines()
@@ -76,7 +76,7 @@ def last_paragraph(transcript_path):
     return paras[-1] if paras else ''
 
 
-def asks_without_gate(para):
+def asks_without_gate(para: str) -> bool:
     if CONTEXT_GATE.search(para):
         return False
     asked = [s for s in re.split(r'(?<=[.?!])\s+', para) if QUESTION.search(s) and not OPEN_QUESTION.search(s)]
@@ -89,7 +89,7 @@ def asks_without_gate(para):
     return bool(asked)
 
 
-def main():
+def main() -> None:
     data = json.load(sys.stdin)
     if data.get('stop_hook_active') or not data.get('transcript_path'):
         return

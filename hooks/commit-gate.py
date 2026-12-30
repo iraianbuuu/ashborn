@@ -10,6 +10,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from git_command import commit_files, git_calls, passes_only_if_tests_pass, runs_tests  # noqa: E402
@@ -18,7 +19,7 @@ EXEMPT = re.compile(r"(\.(md|txt)$|^\.claude/|/\.claude/)")
 COMMENT_LINE = re.compile(r"^\s*(#|//|/\*|\*|\*/|$)")
 
 
-def deny(reason):
+def deny(reason: str) -> NoReturn:
     print(
         json.dumps(
             {
@@ -33,8 +34,8 @@ def deny(reason):
     sys.exit(0)
 
 
-def events(transcript):
-    results = {}
+def events(transcript: str) -> tuple[list[dict], dict[str | None, bool]]:
+    results: dict[str | None, bool] = {}
     calls = []
     with open(transcript, errors="ignore") as fh:
         for line in fh:
@@ -55,7 +56,7 @@ def events(transcript):
     return calls, results
 
 
-def comment_only(call):
+def comment_only(call: dict) -> bool:
     """An Edit whose added and removed lines are all comments or blank lines."""
     if call.get("name") != "Edit":
         return False
@@ -66,7 +67,7 @@ def comment_only(call):
     return bool(changed) and all(COMMENT_LINE.match(line) for line in changed)
 
 
-def code_edit(call):
+def code_edit(call: dict) -> bool:
     return (
         call.get("name") in ("Edit", "Write", "NotebookEdit")
         and not EXEMPT.search(str((call.get("input") or {}).get("file_path", "")))
@@ -74,7 +75,9 @@ def code_edit(call):
     )
 
 
-def needs_gate(gated, calls_made):
+def needs_gate(
+    gated: list[tuple[int, tuple[str, list[str], str, int]]], calls_made: list[tuple[str, list[str], str, int]]
+) -> str | None:
     """The first gated git action that is not exempt, or None."""
     for index, (action, args, repo, _) in gated:
         # a push is never exempt: what is staged says nothing about the commits it sends
@@ -86,7 +89,7 @@ def needs_gate(gated, calls_made):
     return None
 
 
-def passed_tests(call, results):
+def passed_tests(call: dict, results: dict[str | None, bool]) -> bool:
     return (
         call.get("name") == "Bash"
         and passes_only_if_tests_pass((call.get("input") or {}).get("command", ""))
@@ -94,11 +97,12 @@ def passed_tests(call, results):
     )
 
 
-def is_review(call):
-    return call.get("name") in ("Agent", "Task") and re.search(r"review", json.dumps(call.get("input") or {}), re.I)
+def is_review(call: dict) -> bool:
+    named = call.get("name") in ("Agent", "Task")
+    return named and bool(re.search(r"review", json.dumps(call.get("input") or {}), re.I))
 
 
-def missing_evidence(transcript):
+def missing_evidence(transcript: str) -> list[str]:
     """What the session still lacks since its last code edit; empty without a code edit."""
     calls, results = events(transcript)
     last_edit = max((i for i, call in enumerate(calls) if code_edit(call)), default=-1)
@@ -113,7 +117,7 @@ def missing_evidence(transcript):
     return missing
 
 
-def main():
+def main() -> None:
     data = json.load(sys.stdin)
     cmd = (data.get("tool_input") or {}).get("command") or ""
     calls_made = git_calls(cmd, data.get("cwd") or os.getcwd())

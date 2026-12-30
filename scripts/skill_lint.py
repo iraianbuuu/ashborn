@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 MAX_DESCRIPTION = 1024
+BLOCK_MARK = re.compile(r"[>|][-+\d]*")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 NAME_TOKEN = re.compile(r"`/?((?:[a-z0-9]+-)*[a-z0-9]+:)?([a-z0-9]+(?:-[a-z0-9]+)+)`")
 
@@ -24,12 +25,24 @@ def frontmatter(text: str) -> dict[str, str] | None:
     end = text.find("\n---", 4)
     if end < 0:
         return None
-    fields = {}
+    fields: dict[str, str] = {}
+    block = None  # the key whose value is the indented lines under a ">" or "|"
     for line in text[4:end].splitlines():
         key, sep, value = line.partition(":")
-        if sep and not line.startswith((" ", "\t")):
-            fields[key.strip()] = value.strip().strip('"')
+        if block and (not line.strip() or line.startswith((" ", "\t"))):
+            fields[block] = f"{fields[block]} {line.strip()}".strip()
+        elif sep and not line.startswith((" ", "\t")):
+            key, value = key.strip(), value.strip()
+            block = key if BLOCK_MARK.fullmatch(value) else None
+            fields[key] = "" if block else unquoted(value)
     return fields
+
+
+def unquoted(value: str) -> str:
+    if len(value) > 1 and value[0] == value[-1] and value[0] in "'\"":
+        inner = value[1:-1]
+        return inner.replace("''", "'") if value[0] == "'" else inner
+    return value
 
 
 def broken_links(path: Path, text: str) -> list[str]:

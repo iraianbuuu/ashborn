@@ -7,7 +7,7 @@ REQUIRED = "report in at most 15 lines"
 LINE = "Report in at most 15 lines: result, files changed, failures. No narration."
 
 
-def main():
+def main() -> None:
     tool_input = json.load(sys.stdin).get("tool_input") or {}
     prompt = tool_input.get("prompt") or ""
     if REQUIRED not in prompt.lower():

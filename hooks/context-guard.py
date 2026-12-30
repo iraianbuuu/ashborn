@@ -25,11 +25,11 @@ READ_PATTERNS = [
 ]
 
 
-def state_path(sid):
+def state_path(sid: str) -> str:
     return os.path.join(STATE, re.sub(r"[^\w-]", "", sid) + ".json")
 
 
-def namespace(cwd):
+def namespace(cwd: str) -> str:
     """The handoff folder of the repo at cwd: its name and first commit, or "general" outside one."""
     top, root = (
         git(cwd, "rev-parse", "--show-toplevel"),
@@ -38,12 +38,12 @@ def namespace(cwd):
     return "%s-%s" % (re.sub(r"[^\w.-]+", "-", os.path.basename(top)), root[:12]) if root else "general"
 
 
-def written_for(path, cwd):
+def written_for(path: str, cwd: str) -> bool:
     with open(path, encoding="utf-8", errors="replace") as f:
         return "\ncwd: %s\n" % json.dumps(cwd, ensure_ascii=False) in f.read(2000)
 
 
-def newest_handoff(cwd):
+def newest_handoff(cwd: str) -> str | None:
     cutoff = time.time() - 86400
     name = namespace(cwd)
     # the ce-handoff plugin writes to the second folder
@@ -62,18 +62,18 @@ def newest_handoff(cwd):
     return max(files, key=os.path.getmtime) if files else None
 
 
-def precompact(_):
+def precompact(_: dict) -> None:
     print(HANDOFF_INSTRUCTIONS)
 
 
-def git(cwd, *args):
+def git(cwd: str, *args: str) -> str:
     try:
         return subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=10).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return ""
 
 
-def postcompact(ev):
+def postcompact(ev: dict) -> None:
     body = re.sub(r"<(analysis|system-reminder)>.*?</\1>", "", ev.get("compact_summary") or "", flags=re.S)
     body = re.sub(r"^</?summary>\s*$", "", body, flags=re.M).strip()
     if not body:
@@ -89,14 +89,14 @@ def postcompact(ev):
     write_new(folder, name, "---\n%s---\n\n%s\n" % (front, body))
 
 
-def handoff_meta(cwd, title, lines):
+def handoff_meta(cwd: str, title: str, lines: list[str]) -> dict[str, str | list[str]]:
     """The frontmatter of a handoff; the git fields only inside a repo with a commit."""
     top, root = (
         git(cwd, "rev-parse", "--show-toplevel"),
         git(cwd, "rev-list", "--max-parents=0", "HEAD").split("\n")[-1],
     )
     repo = re.sub(r"[^\w.-]+", "-", os.path.basename(top))
-    meta = {
+    meta: dict[str, str | list[str]] = {
         "artifact_contract": "ce-handoff/v1",
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "title": title[:120],
@@ -115,7 +115,7 @@ def handoff_meta(cwd, title, lines):
     return meta
 
 
-def write_new(folder, name, text):
+def write_new(folder: str, name: str, text: str) -> None:
     """Write text to <name>.md, or <name>-N.md when that exists; no file is overwritten."""
     os.makedirs(folder, mode=0o700, exist_ok=True)
     for attempt in range(1, 100):
@@ -129,7 +129,7 @@ def write_new(folder, name, text):
         return
 
 
-def sessionstart(ev):
+def sessionstart(ev: dict) -> None:
     for state in glob.glob(os.path.join(STATE, "*.json")):
         if state == state_path(ev.get("session_id", "")) or os.path.getmtime(state) < time.time() - 86400:
             os.remove(state)
@@ -145,7 +145,7 @@ def sessionstart(ev):
         )
 
 
-def read_keys(ev):
+def read_keys(ev: dict) -> list[tuple[str, str]]:
     inp, cwd = ev.get("tool_input", {}), ev.get("cwd", os.getcwd())
     if ev.get("tool_name") == "Read":
         file_path = inp.get("file_path", "")
@@ -156,11 +156,11 @@ def read_keys(ev):
         for found in re.finditer(pat, text):
             target = os.path.expanduser(found.group(1))
             full = target if os.path.isabs(target) else os.path.join(cwd, target)
-            keys.append((full, ev.get("tool_name") + ":" + found.group(0)))
+            keys.append((full, ev["tool_name"] + ":" + found.group(0)))
     return keys
 
 
-def large_output_note(ev):
+def large_output_note(ev: dict) -> str:
     """A reminder, once per result, when the newest script result in the transcript is over MAX_OUTPUT characters."""
     try:
         with open(ev.get("transcript_path") or "", "rb") as f:
@@ -196,7 +196,7 @@ def large_output_note(ev):
     return ""
 
 
-def readguard(ev):
+def readguard(ev: dict) -> None:
     note = large_output_note(ev)
     if note:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": note}}))

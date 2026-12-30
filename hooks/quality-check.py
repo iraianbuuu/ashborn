@@ -34,7 +34,7 @@ COVERAGE_GATE = SCRIPTS / "changed_coverage.py"
 SKIP_NOTES = ("function, file and catch limits not run", "tsc: skipped")
 
 
-def repo_of(path: Path):
+def repo_of(path: Path) -> Path | None:
     out = subprocess.run(["git", "-C", str(path), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     return Path(out.stdout.strip()) if out.returncode == 0 else None
 
@@ -66,13 +66,13 @@ def base_of(repo: Path) -> str:
     return fork.stdout.strip() or ref
 
 
-def code_staged(repo: Path, files=None) -> bool:
+def code_staged(repo: Path, files: list[str] | None = None) -> bool:
     """False only when every file the commit takes is non-code (docs, plans): those commits skip the gates."""
     files = commit_files(str(repo), [], []) if files is None else files
     return not files or any(name.endswith((".py", *UI_EXTENSIONS)) for name in files)
 
 
-def findings_of(name: str, cmd: list, timeout: int, cwd=None) -> str:
+def findings_of(name: str, cmd: list[str], timeout: int, cwd: Path | None = None) -> str:
     """What the check found: "" when it passes, and also when it cannot run, which is reported on stderr."""
     try:
         out = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
@@ -94,7 +94,7 @@ def gate(script: Path, repo: Path, base: str, *extra: str, timeout: int = 120) -
     return findings_of(script.name, [sys.executable, str(script), "--repo", str(repo), "--base", base, *extra], timeout)
 
 
-def run_gate(repo: Path, only=None) -> str:
+def run_gate(repo: Path, only: str | None = None) -> str:
     # After an edit only uncommitted lines count, so earlier commits on the branch are never reformatted.
     extra = ["--file", only, "--fix-format"] if only else []
     return gate(GATE, repo, head_of(repo) if only else base_of(repo), *extra, timeout=GATE_TIMEOUT)
@@ -111,7 +111,7 @@ def ts_gate(repo: Path, base: str) -> str:
     return gate(TS_GATE, repo, base, timeout=300)
 
 
-def ui_findings(repo: Path, path: Path):
+def ui_findings(repo: Path, path: Path) -> str:
     """eslint (the repo's own config) on the edited file, ui_lint on the lines the diff adds, ts_quality on uncommitted lines."""
     rel = path.resolve().relative_to(repo.resolve()).as_posix()
     lint = ""
@@ -124,7 +124,7 @@ def ui_findings(repo: Path, path: Path):
     return "\n".join(filter(None, [lint, *ui_lines, *ts_lines]))
 
 
-def log_run(event, kind: str, repo, report: str) -> None:
+def log_run(event: dict, kind: str, repo: Path | None, report: str) -> None:
     """One row per checked edit or commit, clean or not, so catch and fix rates can be counted."""
     found = FINDING_RULE.findall(report or "")
     row = {
@@ -198,7 +198,7 @@ def commit_reason(repo: Path) -> str:
     return f"Every added source line must run under a test before this commit:\n{uncovered}" if uncovered else ""
 
 
-def before_commit(event):
+def before_commit(event: dict) -> int:
     command = (event.get("tool_input") or {}).get("command") or ""
     calls = git_calls(command, event.get("cwd") or ".")
     for index, (subcommand, args, folder, _) in enumerate(calls):
@@ -223,7 +223,7 @@ def before_commit(event):
     return 0
 
 
-def main():
+def main() -> int:
     # only pr_quality_check.py's own children may act on a parent's trust, so none of ours inherit it
     os.environ.pop(PARENT_TRUST, None)
     event = json.load(sys.stdin)

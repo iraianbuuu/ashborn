@@ -9,6 +9,7 @@ import argparse
 import json
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(os.path.abspath(__file__)).parent
@@ -37,7 +38,7 @@ class Installer:
         self.dry_run = dry_run
         self.skipped = 0
 
-    def _place(self, target: Path, same: bool, create) -> None:
+    def _place(self, target: Path, same: bool, create: Callable[[], object]) -> None:
         if same:
             print(f"ok       {target}")
         elif os.path.lexists(target):

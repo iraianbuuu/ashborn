@@ -15,7 +15,7 @@ def trusted_file() -> Path:
     return Path.home() / ".ashborn/state/trusted-repos"
 
 
-def is_trusted(repo, from_parent: bool = False) -> bool:
+def is_trusted(repo: str | os.PathLike[str], from_parent: bool = False) -> bool:
     real = os.path.realpath(repo)
     if from_parent and os.environ.get(PARENT_TRUST) == real:
         return True
@@ -26,6 +26,6 @@ def is_trusted(repo, from_parent: bool = False) -> bool:
     return real in {os.path.realpath(os.path.expanduser(line.strip())) for line in lines if line.strip()}
 
 
-def how_to_trust(repo) -> str:
+def how_to_trust(repo: str | os.PathLike[str]) -> str:
     return (f"{os.path.realpath(repo)} is not trusted, so its own code was not run. If you trust it, add the line "
             f"{os.path.realpath(repo)} to {trusted_file()}")
