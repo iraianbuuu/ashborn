@@ -191,6 +191,9 @@ def structure_findings(
     return found, missing
 
 
+CONFIGS = ("tsconfig.json", "jsconfig.json")
+
+
 def tool_output(cmd: list[str], folder: Path) -> str:
     return subprocess.run(cmd, cwd=folder, capture_output=True, text=True, timeout=TOOL_TIMEOUT).stdout
 
@@ -221,7 +224,7 @@ def package_type_errors(repo: Path, package: Path, paths: set[str]) -> list[tupl
     typed = paths - scripts
     if typed and not (tsc and (package / "tsconfig.json").exists()):
         print("tsc: skipped (no tsconfig.json or node_modules/.bin/tsc)")
-    config = next((c for c in ("tsconfig.json", "jsconfig.json") if (package / c).exists()), None)
+    config = next((c for c in CONFIGS if (package / c).exists()), None)
     if not (tsc and config):
         return []
     found = []
@@ -237,10 +240,18 @@ def package_type_errors(repo: Path, package: Path, paths: set[str]) -> list[tupl
     return found
 
 
+def config_folder(repo: Path, path: str) -> Path:
+    """The nearest folder with a config, from the file's package up to the repo; the package itself when none has one."""
+    package = package_of(repo, path) or repo
+    configs = CONFIGS if path.endswith(JS_EXTENSIONS) else CONFIGS[:1]
+    folders = [folder for folder in (package, *package.parents) if folder.is_relative_to(repo)]
+    return next((f for f in folders if any((f / c).exists() for c in configs)), package)
+
+
 def tsc_findings(repo: Path, paths: set[str]) -> list[tuple[str, int, str, str]]:
     packages: dict[Path, set[str]] = {}
     for path in paths:
-        package = package_of(repo, path) or repo
+        package = config_folder(repo, path)
         packages.setdefault(package, set()).add((repo / path).relative_to(package).as_posix())
     found: set[tuple[str, int, str, str]] = set()
     for package, files in packages.items():
