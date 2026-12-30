@@ -1,0 +1,23 @@
+{
+  "name": "my-mods",
+  "owner": {
+    "name": "Iraianbu"
+  },
+  "plugins": [
+    {
+      "name": "easy-router",
+      "source": "./easy-router",
+      "description": "Answers short, easy questions with Haiku while the context is small."
+    },
+    {
+      "name": "prompt-enhancer",
+      "source": "./prompt-enhancer",
+      "description": "Checks each typed prompt of four or more words with Haiku; a vague one is rewritten with project context for review, then Send."
+    },
+    {
+      "name": "assumptions",
+      "source": "./assumptions",
+      "description": "Claude notes its assumptions; a side pane lets you mark each right or wrong."
+    }
+  ]
+}

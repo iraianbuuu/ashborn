@@ -29,13 +29,15 @@ The commit gate also recognises test runs for Go, Rust, Java, .NET, Ruby, PHP an
 
 Limits of the Python checks:
 
-- A source file is any `.py` file that is not a test, `conftest.py`, `setup.py`, a migration, or inside `tests/`, `docs/`, `examples/`, a virtualenv, `node_modules` or a top-level `build/` or `dist/`. Scripts in the repo count, so an added line in one needs a test too.
+- A source file is any `.py` file that is not a test, `conftest.py`, `setup.py`, a migration, generated protobuf code (`*_pb2.py`), or inside `tests/`, `test/`, `docs/`, `examples/`, `vendor/`, `third_party/`, a virtualenv, `node_modules` or a top-level `build/` or `dist/`. Scripts in the repo count, so an added line in one needs a test too.
 - Layer rules go by folder name: `routes/`, `views/`, `controllers/` and `services/`. A single `views.py` file is not a layer. SQL outside a repository is reported only in a repo that has a `repositories/` folder or a `repository.py`.
-- Tests are found by name (`test_*.py`, `*_test.py`), and only those that import the changed module run. A `src/` layout is imported without the `src.` prefix.
+- Tests are found by name (`test_*.py`, `*_test.py`, `tests.py`), and only those that import the changed module run. A `src/` layout is imported without the `src.` prefix.
+- In a project below the top, such as `backend/app/` imported as `app`, the mutation check runs inside `backend/`, so its tests must be there too.
+- When mypy cannot read the files (two `main.py` without `__init__.py`, a hyphenated package), the other findings are still reported and mypy is reported as not run.
 
 Limits of the JavaScript and TypeScript checks:
 
-- Function, parameter, complexity, file length and catch limits need `typescript` in the repo's `node_modules`, also for a JavaScript repo. Without it the line rules still run and the rest is reported as not run. Nothing is downloaded.
+- Function, parameter, complexity, file length and catch limits need `typescript` in the `node_modules` of the file's package (the nearest folder with `package.json`), also for a JavaScript repo. Without it the line rules still run and the rest is reported as not run. Nothing is downloaded.
 - `tsc` reads JavaScript only when `tsconfig.json` or `jsconfig.json` sets `checkJs`.
 - Minified, generated and bundled files, and `dist/`, `build/`, `vendor/` and `coverage/`, are skipped for JavaScript.
 - `scripts/ui_lint.py` reads `.jsx`, `.tsx`, style files and files that import React. A `.js` file with JSX and no React import is not linted.

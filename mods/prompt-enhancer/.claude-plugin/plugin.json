@@ -1,0 +1,6 @@
+{
+  "name": "prompt-enhancer",
+  "version": "0.3.3",
+  "description": "Checks each typed prompt of four or more words with Haiku; a vague one is rewritten with project context into the box for review, then Send.",
+  "types": "./types/index.d.ts"
+}
