@@ -8,6 +8,10 @@ Built for Claude Code. The rules, skills and scripts also work with other agents
 
 You agree the rules and approve the merge. Agents build, test and review in between, and each miss becomes a check. See [the workflow](WORKFLOW.md).
 
+- **No feature code until you sign off.** The agent writes down each rule and how it will be checked, asks about anything unclear, then waits for you. This is an instruction to the agent; no hook enforces it.
+- **A separate agent reviews the work.** It starts with a fresh context, so the agent that wrote the code does not approve it.
+- **Start small.** Try only the skills, or turn on one hook. You do not need the whole setup.
+
 ![Workflow diagram. You make a request, sign off the rules and approve the merge. In between, agents trace what the change touches, write failing tests, build, prove it works and review it; findings go back to build. After the merge, a miss becomes a check.](docs/images/workflow.png)
 
 ## Quick start

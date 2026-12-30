@@ -15,7 +15,10 @@
       "Bash(aws configure export-credentials*)",
       "Bash(aws configure get*)",
       "Read(~/.pgpass)",
-      "Bash(cat ~/.pgpass*)"
+      "Bash(cat ~/.pgpass*)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(!.env.example)"
     ]
   },
   "hooks": {
