@@ -10,6 +10,16 @@ Before 1.0.0, a minor version can also need a change on your side.
 
 ## [Unreleased]
 
+## [0.1.1]
+
+### Added
+
+- Example rules that stop Claude's file tools from opening or changing `.env` files, except `.env.example`. A script the agent runs can still read them.
+
+### Changed
+
+- The README says up front that you sign off the rules first, that a separate agent reviews the work, and that you can start with one part.
+
 ## [0.1.0]
 
 First version.

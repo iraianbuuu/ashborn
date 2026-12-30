@@ -34,7 +34,7 @@ The agent follows the steps below. You can also run them yourself.
 
    Existing files are never replaced. Exit code 1 means some were skipped: tell the user which ones, and do not move or overwrite them without a yes.
 
-4. The installer ends with the lines to add by hand. Show them to the user, ask which hooks to turn on (for Claude Code, also which blocked commands under `permissions.deny`), and add only what they approve. Back up each settings file first and keep what is already in it.
+4. The installer ends with the lines to add by hand. Show them to the user, ask which hooks to turn on (for Claude Code, also which rules under `permissions.deny`), and add only what they approve. Back up each settings file first and keep what is already in it.
 
 5. Run the installer again. Files it installed now show `ok`. Then start a new session, so the tool loads the new files.
 
