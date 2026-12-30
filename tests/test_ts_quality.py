@@ -259,6 +259,27 @@ class TsQualityTest(unittest.TestCase):
         out = self.run_gate().stdout
         self.assertIn("src/new.ts:1 tsc: TS2322", out)
 
+    def nested_package(self, config: str, config_text: str, source: str) -> str:
+        (self.repo / "tsconfig.json").unlink()
+        (self.repo / config).write_text(config_text)
+        package = self.repo / "libs/err"
+        (package / "src").mkdir(parents=True)
+        (package / "package.json").write_text("{}\n")
+        (package / source).write_text(
+            "/** @type {number} */\nexport const n = 'text';\n"
+            if source.endswith(".js")
+            else 'export const n: number = "text";\n'
+        )
+        return self.run_gate().stdout
+
+    def test_a_package_without_a_config_uses_the_nearest_one_above(self):
+        config = '{"compilerOptions": {"strict": true, "noEmit": true, "target": "es2022"}, "include": ["libs"]}'
+        self.assertIn("libs/err/src/a.ts:1 tsc: TS2322", self.nested_package("tsconfig.json", config, "src/a.ts"))
+
+    def test_javascript_in_a_package_uses_the_nearest_jsconfig_above(self):
+        config = '{"compilerOptions": {"checkJs": true, "noEmit": true, "target": "es2022"}, "include": ["libs"]}'
+        self.assertIn("libs/err/src/a.js:2 tsc: TS2322", self.nested_package("jsconfig.json", config, "src/a.js"))
+
     def test_a_package_below_the_top_uses_its_own_typescript(self):
         (self.repo / "node_modules").unlink()
         (self.repo / "tsconfig.json").unlink()
